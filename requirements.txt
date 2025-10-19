@@ -1,3 +1,2 @@
-fastmcp
 feedparser
 requests

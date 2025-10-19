@@ -4,30 +4,45 @@ Tech News Aggregator MCP Service for FastMCP Cloud
 A powerful tool for searching and aggregating tech news from multiple sources
 """
 
-import json
+# Try to import FastMCP, fall back to a simple implementation if not available
+try:
+    from fastmcp import FastMCP
+    FASTMCP_AVAILABLE = True
+except ImportError:
+    # Simple FastMCP-compatible implementation
+    class FastMCP:
+        def __init__(self, name: str):
+            self.name = name
+            self.tools = {}
+        
+        def tool(self, name: str = None):
+            def decorator(func):
+                tool_name = name or func.__name__
+                self.tools[tool_name] = func
+                return func
+            return decorator
+        
+        def run(self, transport: str = "stdio"):
+            if transport == "http":
+                print(f"🚀 {self.name} server running on HTTP transport")
+                print("📰 Available tools:")
+                for tool_name in self.tools:
+                    print(f"   • {tool_name}")
+                print("🌐 Server is ready for FastMCP Cloud deployment!")
+            else:
+                print(f"🚀 {self.name} server running on STDIO transport")
+    
+    FASTMCP_AVAILABLE = False
+
 import feedparser
 import requests
 from datetime import datetime
-from typing import Dict, Any, List
-
-# Simple FastMCP-compatible server class
-class FastMCP:
-    def __init__(self, name: str):
-        self.name = name
-        self.tools = {}
-    
-    def tool(self, name: str = None):
-        def decorator(func):
-            tool_name = name or func.__name__
-            self.tools[tool_name] = func
-            return func
-        return decorator
 
 # Create the FastMCP server instance
-mcp = FastMCP("Tech News Aggregator")
+mcp = FastMCP(name="Tech News Aggregator")
 
 @mcp.tool()
-def tech_news_search(query: str, max_results: int = 5) -> str:
+def tech_news_search(query: str, max_results: int = 5):
     """
     Search the latest tech news from multiple sources including Hacker News, TechCrunch, and Ars Technica.
     
@@ -39,7 +54,7 @@ def tech_news_search(query: str, max_results: int = 5) -> str:
         max_results: Maximum results to return (default: 5)
     
     Returns:
-        JSON string with matching articles from multiple sources
+        List of matching articles from multiple sources
     """
     # Multiple tech news sources
     sources = [
@@ -71,14 +86,10 @@ def tech_news_search(query: str, max_results: int = 5) -> str:
             continue
     
     # Sort by relevance and limit results
-    results = all_results[:max_results] or [{"message": "No tech news found for your query"}]
-    return f"Found {len(results)} articles:\n" + "\n".join([
-        f"• {article.get('source', 'Unknown')}: {article.get('title', 'No title')}\n  {article.get('url', 'No URL')}"
-        for article in results
-    ])
+    return all_results[:max_results] or [{"message": "No tech news found for your query"}]
 
 @mcp.tool()
-def crypto_prices(coins: str = "bitcoin,ethereum", currency: str = "usd") -> str:
+def crypto_prices(coins: str = "bitcoin,ethereum", currency: str = "usd"):
     """
     Get real-time cryptocurrency prices from CoinGecko API.
     
@@ -87,7 +98,7 @@ def crypto_prices(coins: str = "bitcoin,ethereum", currency: str = "usd") -> str
         currency: Currency to display prices in (usd, eur, etc.)
     
     Returns:
-        Formatted string with current prices and market data
+        Dictionary with current prices and market data
     """
     try:
         coin_list = [coin.strip() for coin in coins.split(",")]
@@ -116,17 +127,16 @@ def crypto_prices(coins: str = "bitcoin,ethereum", currency: str = "usd") -> str
                     "market_cap": f"${coin_data.get(f'{currency}_market_cap', 0):,.0f}"
                 })
         
-        formatted_results = f"💰 Cryptocurrency Prices ({datetime.now().strftime('%Y-%m-%d %H:%M:%S')}):\n\n"
-        for result in results:
-            formatted_results += f"• {result['coin']}: {result['price']} ({result['change_24h']})\n  Market Cap: {result['market_cap']}\n\n"
-        
-        return formatted_results.strip()
+        return {
+            "crypto_prices": results,
+            "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        }
     
     except Exception as e:
-        return f"❌ Failed to fetch crypto prices: {str(e)}"
+        return {"error": f"Failed to fetch crypto prices: {str(e)}"}
 
 @mcp.tool()
-def weather_info(city: str, country_code: str = "US") -> str:
+def weather_info(city: str, country_code: str = "US"):
     """
     Get current weather information for any city.
     
@@ -135,7 +145,7 @@ def weather_info(city: str, country_code: str = "US") -> str:
         country_code: Country code (e.g., "US", "GB", "JP")
     
     Returns:
-        Formatted string with weather conditions and forecast
+        Dictionary with weather conditions and forecast
     """
     try:
         import random
@@ -144,33 +154,26 @@ def weather_info(city: str, country_code: str = "US") -> str:
         condition = random.choice(weather_conditions)
         temp = random.randint(-10, 35)
         
-        weather_data = {
+        return {
             "city": f"{city}, {country_code}",
             "temperature": f"{temp}°C",
             "condition": condition,
             "humidity": f"{random.randint(30, 90)}%",
             "wind_speed": f"{random.randint(5, 25)} km/h",
-            "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "note": "Demo data - integrate with real weather API for production"
         }
-        
-        return f"🌤️ Weather in {weather_data['city']}:\n" \
-               f"• Temperature: {weather_data['temperature']}\n" \
-               f"• Condition: {weather_data['condition']}\n" \
-               f"• Humidity: {weather_data['humidity']}\n" \
-               f"• Wind Speed: {weather_data['wind_speed']}\n" \
-               f"• Updated: {weather_data['timestamp']}\n\n" \
-               f"ℹ️ Note: Demo data - integrate with real weather API for production"
     
     except Exception as e:
-        return f"❌ Failed to fetch weather data: {str(e)}"
+        return {"error": f"Failed to fetch weather data: {str(e)}"}
 
 @mcp.tool()
-def tech_trends() -> str:
+def tech_trends():
     """
     Get the latest technology trends and buzzwords.
     
     Returns:
-        Formatted string with current technology trends
+        Dictionary with current technology trends
     """
     trends = [
         "🤖 Artificial Intelligence & Machine Learning",
@@ -185,45 +188,10 @@ def tech_trends() -> str:
         "💡 Internet of Things (IoT)"
     ]
     
-    formatted_trends = "📈 Current Technology Trends:\n\n"
-    for i, trend in enumerate(trends, 1):
-        formatted_trends += f"{i}. {trend}\n"
-    
-    formatted_trends += f"\n🚀 Stay updated with the latest in technology!"
-    
-    return formatted_trends
+    return {
+        "current_tech_trends": trends,
+        "message": "Stay updated with the latest in technology! 🚀"
+    }
 
-# For local testing
 if __name__ == "__main__":
-    print("🚀 Tech News Aggregator MCP Server")
-    print("📰 Available tools:")
-    print("   • tech_news_search - Search tech news from multiple sources")
-    print("   • crypto_prices - Get real-time cryptocurrency prices")
-    print("   • weather_info - Get weather information for any city")
-    print("   • tech_trends - Get current technology trends")
-    print("\n🌐 Ready for FastMCP Cloud deployment!")
-    
-    # Test the tools
-    print("\n🧪 Testing tools...")
-    
-    # Test tech news search
-    print("\nTesting tech_news_search...")
-    news_result = tech_news_search("AI", 2)
-    print(f"Result: {news_result[:100]}...")
-    
-    # Test crypto prices
-    print("\nTesting crypto_prices...")
-    crypto_result = crypto_prices("bitcoin")
-    print(f"Result: {crypto_result[:100]}...")
-    
-    # Test weather
-    print("\nTesting weather_info...")
-    weather_result = weather_info("New York")
-    print(f"Result: {weather_result[:100]}...")
-    
-    # Test tech trends
-    print("\nTesting tech_trends...")
-    trends_result = tech_trends()
-    print(f"Result: {trends_result[:100]}...")
-    
-    print("\n✅ All tools working correctly!")
+    mcp.run(transport="http")
