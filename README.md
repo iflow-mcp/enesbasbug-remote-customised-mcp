@@ -8,6 +8,7 @@ A powerful MCP (Model Context Protocol) server that aggregates tech news from mu
 - **💰 Real-Time Crypto Prices**: Get live cryptocurrency prices from CoinGecko API
 - **🌤️ Weather Information**: Get weather data for any city worldwide
 - **📈 Tech Trends**: Access current technology trends and buzzwords
+- **✍️ GitHub Article Publishing**: Automatically publish markdown articles to your GitHub repository
 
 ## 🛠️ Tools Available
 
@@ -36,6 +37,27 @@ Get weather information for any city.
 Get current technology trends and buzzwords.
 - **Returns**: List of current technology trends with emojis
 
+### 5. `publish_article_to_github(title, content, repo_owner, repo_name, github_token, folder="articles")`
+Publish a markdown article to your GitHub repository.
+- **Parameters**:
+  - `title` (str): The title of the article
+  - `content` (str): The markdown content of the article
+  - `repo_owner` (str): Your GitHub username
+  - `repo_name` (str): Repository name (e.g., "tech-news-aggregator-mcp")
+  - `github_token` (str): GitHub Personal Access Token with 'repo' scope
+  - `folder` (str): Folder path in repo (default: "articles")
+- **Returns**: Publication status and URL to the published article
+
+## 📁 Repository Structure
+
+```
+tech-news-aggregator-mcp/
+├── server.py          # MCP server with 5 tools
+├── requirements.txt   # Dependencies
+├── README.md         # This file
+└── articles/         # Published articles appear here
+```
+
 ## 🚀 Deployment
 
 This server is designed to work with FastMCP Cloud for easy deployment and integration with AI assistants.
@@ -51,16 +73,54 @@ python3 server.py
 2. Visit [fastmcp.cloud](https://fastmcp.cloud)
 3. Connect your GitHub repository
 4. Configure the entrypoint as `server.py:mcp`
-5. Deploy!
+5. **Add environment variable** (optional for GitHub publishing):
+   - Key: `GITHUB_TOKEN`
+   - Value: Your GitHub Personal Access Token
+6. Deploy!
 
 ## 📦 Dependencies
 
 - `feedparser`: For parsing RSS feeds
-- `requests`: For API calls to CoinGecko
+- `requests`: For API calls and GitHub integration
 
 ## 🔧 Configuration
 
-The server automatically detects dependencies from `requirements_deploy.txt` and installs them during deployment.
+### GitHub Token Setup
+
+For the GitHub article publishing feature, you need a GitHub Personal Access Token:
+
+1. **Create Token**: Go to https://github.com/settings/tokens
+2. **Generate new token (classic)**
+3. **Select scope**: ✅ `repo` (full control of private repositories)
+4. **Copy the token** and save it securely
+
+### Where to Add Your GitHub Token:
+
+#### Option 1: FastMCP Cloud (Recommended for deployment)
+- In FastMCP Cloud dashboard
+- Go to your project settings
+- Add environment variable:
+  - Key: `GITHUB_TOKEN`
+  - Value: Your token
+- Redeploy your server
+
+#### Option 2: Cursor MCP Configuration
+Add to your `~/.cursor/mcp.json`:
+```json
+{
+  "mcpServers": {
+    "tech-news-aggregator": {
+      "url": "https://tech-news-aggregator-mcp.fastmcp.app/mcp",
+      "env": {
+        "GITHUB_TOKEN": "ghp_your_token_here"
+      }
+    }
+  }
+}
+```
+
+#### Option 3: Pass it directly in the tool call
+The AI can ask you for the token each time (most secure but less convenient)
 
 ## 🌐 Usage with AI Assistants
 
