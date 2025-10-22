@@ -199,9 +199,9 @@ def tech_trends():
 def publish_article_to_github(
     title: str,
     content: str,
-    repo_owner: str,
-    repo_name: str,
-    github_token: str,
+    repo_owner: str = None,
+    repo_name: str = None,
+    github_token: str = None,
     folder: str = "articles"
 ):
     """
@@ -209,18 +209,30 @@ def publish_article_to_github(
     
     This tool creates a new markdown file in your GitHub repo with the article content.
     The file will be organized by date and automatically committed.
+    Configuration is read from environment variables if not provided.
     
     Args:
         title: The title of the article (will be used for filename)
         content: The markdown content of the article
-        repo_owner: GitHub username or organization name
-        repo_name: Name of the repository
-        github_token: GitHub Personal Access Token with 'repo' scope
+        repo_owner: GitHub username (defaults to GITHUB_REPO_OWNER env var or 'enesbasbug')
+        repo_name: Repository name (defaults to GITHUB_REPO_NAME env var or 'tech-news-aggregator-mcp')
+        github_token: GitHub Personal Access Token (defaults to GITHUB_TOKEN env var)
         folder: Folder path in repo to store articles (default: "articles")
     
     Returns:
         Dictionary with publication status and URL to the published article
     """
+    # Get values from environment variables if not provided
+    repo_owner = repo_owner or os.getenv("GITHUB_REPO_OWNER")
+    repo_name = repo_name or os.getenv("GITHUB_REPO_NAME")
+    github_token = github_token or os.getenv("GITHUB_TOKEN")
+    
+    # Validate required parameters
+    if not github_token:
+        return {
+            "success": False,
+            "error": "GitHub token is required. Please set GITHUB_TOKEN environment variable or provide it as a parameter."
+        }
     try:
         # Generate filename from title and date
         date_str = datetime.now().strftime("%Y-%m-%d")
