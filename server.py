@@ -37,6 +37,8 @@ except ImportError:
 import feedparser
 import requests
 from datetime import datetime
+import os
+import base64
 
 # Create the FastMCP server instance
 mcp = FastMCP(name="Tech News Aggregator")
@@ -192,6 +194,120 @@ def tech_trends():
         "current_tech_trends": trends,
         "message": "Stay updated with the latest in technology! 🚀"
     }
+
+@mcp.tool()
+def publish_article_to_github(
+    title: str,
+    content: str,
+    repo_owner: str,
+    repo_name: str,
+    github_token: str,
+    folder: str = "articles"
+):
+    """
+    Publish a markdown article to a GitHub repository.
+    
+    This tool creates a new markdown file in your GitHub repo with the article content.
+    The file will be organized by date and automatically committed.
+    
+    Args:
+        title: The title of the article (will be used for filename)
+        content: The markdown content of the article
+        repo_owner: GitHub username or organization name
+        repo_name: Name of the repository
+        github_token: GitHub Personal Access Token with 'repo' scope
+        folder: Folder path in repo to store articles (default: "articles")
+    
+    Returns:
+        Dictionary with publication status and URL to the published article
+    """
+    try:
+        # Generate filename from title and date
+        date_str = datetime.now().strftime("%Y-%m-%d")
+        # Clean title for filename (remove special chars, replace spaces with hyphens)
+        clean_title = "".join(c if c.isalnum() or c in (' ', '-') else '' for c in title)
+        clean_title = clean_title.replace(' ', '-').lower()
+        filename = f"{date_str}-{clean_title}.md"
+        
+        # Create full markdown content with frontmatter
+        full_content = f"""---
+title: "{title}"
+date: {date_str}
+author: AI Content Generator
+---
+
+# {title}
+
+*Published on {date_str}*
+
+{content}
+
+---
+*This article was automatically generated and published via MCP.*
+"""
+        
+        # GitHub API endpoint
+        api_url = f"https://api.github.com/repos/{repo_owner}/{repo_name}/contents/{folder}/{filename}"
+        
+        # Encode content to base64 (required by GitHub API)
+        content_bytes = full_content.encode('utf-8')
+        content_base64 = base64.b64encode(content_bytes).decode('utf-8')
+        
+        # Prepare request
+        headers = {
+            "Authorization": f"token {github_token}",
+            "Accept": "application/vnd.github.v3+json"
+        }
+        
+        # Check if file already exists
+        check_response = requests.get(api_url, headers=headers)
+        
+        data = {
+            "message": f"Add article: {title}",
+            "content": content_base64,
+            "branch": "main"
+        }
+        
+        # If file exists, we need to provide the SHA for update
+        if check_response.status_code == 200:
+            existing_sha = check_response.json()["sha"]
+            data["sha"] = existing_sha
+            action = "updated"
+        else:
+            action = "created"
+        
+        # Create or update the file
+        response = requests.put(api_url, headers=headers, json=data)
+        response.raise_for_status()
+        
+        result = response.json()
+        
+        return {
+            "success": True,
+            "action": action,
+            "filename": filename,
+            "path": f"{folder}/{filename}",
+            "url": result["content"]["html_url"],
+            "commit_sha": result["commit"]["sha"],
+            "message": f"Article '{title}' successfully {action} in {repo_owner}/{repo_name}"
+        }
+    
+    except requests.exceptions.HTTPError as e:
+        error_msg = f"GitHub API error: {e.response.status_code}"
+        if e.response.status_code == 401:
+            error_msg += " - Invalid GitHub token or insufficient permissions"
+        elif e.response.status_code == 404:
+            error_msg += " - Repository not found or no access"
+        return {
+            "success": False,
+            "error": error_msg,
+            "details": e.response.text
+        }
+    except Exception as e:
+        return {
+            "success": False,
+            "error": f"Failed to publish article: {str(e)}"
+        }
 
 if __name__ == "__main__":
     mcp.run(transport="http")
