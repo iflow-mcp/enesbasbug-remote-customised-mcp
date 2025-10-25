@@ -216,14 +216,14 @@ def publish_article_to_github(
     Environment Variables Required:
         GITHUB_TOKEN: GitHub Personal Access Token with 'repo' scope
         GITHUB_REPO_OWNER: GitHub username (defaults to 'enesbasbug')
-        GITHUB_REPO_NAME: Repository name (defaults to 'tech-news-aggregator-mcp')
+        GITHUB_REPO_NAME: Repository name (defaults to 'remote-customised-mcp')
     
     Returns:
         Dictionary with publication status and URL to the published article
     """
     # Get values from environment variables with hardcoded defaults
     repo_owner = os.getenv("GITHUB_REPO_OWNER") or "enesbasbug"
-    repo_name = os.getenv("GITHUB_REPO_NAME") or "tech-news-aggregator-mcp"
+    repo_name = os.getenv("GITHUB_REPO_NAME") or "remote-customised-mcp"
     github_token = os.getenv("GITHUB_TOKEN")
     
     # Validate required parameters
