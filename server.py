@@ -320,5 +320,15 @@ author: AI Content Generator
             "error": f"Failed to publish article: {str(e)}"
         }
 
+def main():
+    """Main entry point for the MCP server"""
+    import sys
+    # Check if we should run in stdio mode (default for MCP clients)
+    # Run in http mode only if explicitly requested
+    if len(sys.argv) > 1 and sys.argv[1] == "--http":
+        mcp.run(transport="http")
+    else:
+        mcp.run(transport="stdio")
+
 if __name__ == "__main__":
-    mcp.run(transport="http")
+    main()
